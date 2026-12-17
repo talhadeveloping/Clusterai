@@ -1,0 +1,30 @@
+name: build
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Run tests
+        run: python test_organizer.py
+      - name: Build (Windows)
+        if: runner.os == 'Windows'
+        shell: cmd
+        run: call build.bat
+      - name: Build (macOS)
+        if: runner.os == 'macOS'
+        run: bash build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ClutterAI-${{ runner.os }}
+          path: dist/
