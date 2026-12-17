@@ -1,3 +1,5 @@
+![ClutterAI](assets/banner.png)
+
 # 🧹 ClutterAI — Your Personal Digital Organizer
 
 Local-first, privacy-safe Python app that scans a cluttered folder (Downloads, Desktop, …),
@@ -59,8 +61,8 @@ Without any key the app runs entirely on rule-based logic. To enable AI renaming
 recognition, set a key **before** launching, then tick *Use AI…* in the sidebar:
 
 ```bash
-export GEMINI_API_KEY=...        # or OPENAI_API_KEY / ANTHROPIC_API_KEY
-export CLUTTERAI_PROVIDER=gemini # optional: gemini | openai | anthropic
+export GROQ_API_KEY=...          # free tier; or GEMINI_API_KEY / OPENAI_API_KEY / ANTHROPIC_API_KEY
+export CLUTTERAI_PROVIDER=groq   # optional: groq | gemini | openai | anthropic
 export CLUTTERAI_MODEL=...       # optional model override
 ```
 
