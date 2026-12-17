@@ -10,8 +10,9 @@ Design rules
 
 Environment variables
 ---------------------
-    CLUTTERAI_PROVIDER   gemini | openai | anthropic   (optional; auto-detected from keys)
+    CLUTTERAI_PROVIDER   groq | gemini | openai | anthropic   (optional; auto-detected from keys)
     CLUTTERAI_MODEL      override the default model name (optional)
+    GROQ_API_KEY         (free tier available)
     GEMINI_API_KEY       (or GOOGLE_API_KEY)
     OPENAI_API_KEY
     ANTHROPIC_API_KEY
@@ -31,6 +32,7 @@ logger = logging.getLogger("clutterai.ai")
 DOC_TYPES = ("Resume", "Invoice", "Certificate")
 
 DEFAULT_MODELS = {
+    "groq": "llama-3.1-8b-instant",   # if Groq retires it, set CLUTTERAI_MODEL to a current model
     "gemini": "gemini-2.0-flash",
     "openai": "gpt-4o-mini",
     "anthropic": "claude-haiku-5-5",
@@ -43,6 +45,7 @@ DEFAULT_MODELS = {
 
 def _keys() -> dict:
     return {
+        "groq": os.getenv("GROQ_API_KEY"),
         "gemini": os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY"),
         "openai": os.getenv("OPENAI_API_KEY"),
         "anthropic": os.getenv("ANTHROPIC_API_KEY"),
@@ -55,7 +58,7 @@ def active_provider() -> Optional[str]:
     wanted = (os.getenv("CLUTTERAI_PROVIDER") or "").strip().lower()
     if wanted in keys and keys[wanted]:
         return wanted
-    for name in ("gemini", "openai", "anthropic"):
+    for name in ("groq", "gemini", "openai", "anthropic"):
         if keys[name]:
             return name
     return None
@@ -81,9 +84,11 @@ def call_llm(prompt: str) -> Optional[str]:
     key = _keys()[provider]
     model = os.getenv("CLUTTERAI_MODEL") or DEFAULT_MODELS[provider]
     try:
-        if provider == "openai":
+        if provider in ("openai", "groq"):  # Groq exposes an OpenAI-compatible endpoint
+            url = ("https://api.groq.com/openai/v1/chat/completions" if provider == "groq"
+                   else "https://api.openai.com/v1/chat/completions")
             data = _post_json(
-                "https://api.openai.com/v1/chat/completions",
+                url,
                 {"model": model, "max_tokens": 60,
                  "messages": [{"role": "user", "content": prompt}]},
                 {"Authorization": f"Bearer {key}"})
