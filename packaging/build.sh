@@ -16,5 +16,5 @@ pyinstaller --noconfirm --clean --windowed $ICON_OPT --name ClutterAI \
   --add-data "src/app.py:." --add-data "src/organizer.py:." --add-data "src/ai_helper.py:." \
   --add-data "src/folder_picker.py:." --add-data "src/demo_data.py:." \
   src/launcher.py
-cp .env.example dist/ClutterAI/.env.example
+if [ -f .env.example ]; then cp .env.example dist/ClutterAI/.env.example; fi   # optional extra
 echo "Built: dist/ClutterAI"

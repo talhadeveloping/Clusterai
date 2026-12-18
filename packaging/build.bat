@@ -11,6 +11,7 @@ pyinstaller --noconfirm --clean --windowed --icon assets\icon.ico --name Clutter
   --add-data "src\app.py;." --add-data "src\organizer.py;." --add-data "src\ai_helper.py;." ^
   --add-data "src\folder_picker.py;." --add-data "src\demo_data.py;." ^
   src\launcher.py || exit /b 1
-copy /Y .env.example dist\ClutterAI\.env.example >nul
+if exist .env.example copy /Y .env.example dist\ClutterAI\.env.example >nul
 echo Built: dist\ClutterAI\ClutterAI.exe
 echo To make an installer, open packaging\installer.iss in Inno Setup and press Compile.
+exit /b 0
