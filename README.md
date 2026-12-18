@@ -2,93 +2,114 @@
 
 # 🧹 ClutterAI — Your Personal Digital Organizer
 
-Local-first, privacy-safe Python app that scans a cluttered folder (Downloads, Desktop, …),
-finds duplicates and similar photos, suggests categories and names, and safely organizes files
-with **one-click undo**. Nothing is ever deleted and nothing moves until you confirm.
+Local-first, privacy-safe Python app that scans a cluttered folder (Downloads, Desktop, …), finds duplicates
+and similar photos, suggests categories and names, and safely organizes files with **one-click undo**.
+Nothing is ever deleted and nothing moves until you confirm.
 
-> 📸 *Screenshots: add `docs/preview.png`, `docs/storage.png`, `docs/undo.png` here.*
+## Project structure
 
-## Setup
+```
+ClutterAI/
+├── src/
+│   ├── app.py            Streamlit UI
+│   ├── organizer.py      scan, hash, categorize, duplicates, plan, move, undo (no UI code)
+│   ├── ai_helper.py      optional AI hooks + rule-based fallback + .env loader
+│   ├── demo_data.py      builds a messy sample folder (online demo button + tests)
+│   ├── folder_picker.py  native "Browse…" dialog
+│   └── launcher.py       desktop entry point (native window)
+├── packaging/            build.bat, build.sh, installer.iss, requirements-build.txt
+├── assets/               banner.png, icon.png, icon_512.png, icon.ico, icon.icns
+├── tests/                test_organizer.py
+├── .github/workflows/    build.yml (Windows + macOS + Linux builds)
+├── .env.example          copy to .env for optional AI (see below)
+├── requirements.txt
+├── LICENSE
+└── README.md
+```
+
+## How to run
 
 ```bash
 python -m venv .venv
 source .venv/bin/activate          # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-streamlit run app.py
+streamlit run src/app.py
 ```
 
-Python 3.10+ required. The browser opens at http://localhost:8501.
+Python 3.10+. The browser opens at http://localhost:8501. Prefer a desktop window? `python src/launcher.py`
+(needs `pip install pywebview`; otherwise it opens your browser).
 
-## How to use
+**Two modes** (sidebar):
+- **Upload files (works online):** drop files in, or click *Load sample messy files*, scan, organize, then download
+  the organized ZIP. Safe for a public deployment, since each visitor gets a private temp folder.
+- **Local folder (desktop):** organize a real folder on your computer (type the path or use *Browse…*).
 
-1. **Sidebar:** paste the folder path (defaults to your Downloads) and tweak settings.
-2. **Scan folder** → review the **Preview** table (category, duplicate status, proposed path, suggested name, size).
-   Untick *Include* on any file you want to leave alone, or skip whole categories.
-3. **Dry run** is ON by default: *Organize My Files* only lists what *would* happen.
-   Turn it off, tick the confirmation box, and click **Organize My Files** to move files.
-4. **History & Undo** tab → **One-Click Undo** moves everything back (or pick a specific transaction).
-5. **Storage Analyzer** tab → space used per category (bar chart + metrics).
+## Optional AI (no terminal needed)
 
-## What it does
+ClutterAI works fully without AI. For smarter file names and document recognition:
+
+1. Copy `.env.example` to `.env` (same folder as the `.exe` for the packaged app, or the project root when running from source).
+   On macOS, for the packaged `.app`, use `~/.clutterai/.env`.
+2. Paste **one** API key, for example `GROQ_API_KEY=gsk_...` (Groq has a free tier). Leave the others blank.
+3. Restart the app and tick **Use AI…** in the sidebar.
+
+| Variable | Meaning |
+|---|---|
+| `CLUTTERAI_PROVIDER` | `groq`, `gemini`, `openai` or `anthropic` (auto-detected from whichever key is set) |
+| `CLUTTERAI_MODEL` | Optional model override, for when a provider retires a default |
+| `GROQ_API_KEY`, `GEMINI_API_KEY`, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY` | Your key. Never commit `.env` (it is git-ignored) |
+
+Privacy: only the file **name** and a short text snippet (≤ 1500 characters) are sent, never the file. Any API error silently
+falls back to the built-in rules. Real environment variables always override `.env`.
+Default models: `llama-3.1-8b-instant` (Groq), `gemini-3.5-flash-lite` (Gemini), `gpt-4o-mini` (OpenAI), `claude-haiku-5-5` (Anthropic).
+
+## Features
 
 | Feature | How |
 |---|---|
 | Smart sorting | Extension + filename rules → PDFs, Images, Screenshots, Documents, Archives, Installers, Videos, Others |
-| Duplicates | SHA-256; oldest copy stays as "original", the rest go to `Duplicates/` (never deleted) |
-| Similar photos | Perceptual hash (`imagehash`; built-in dHash fallback) within the same category, Hamming distance ≤ slider value. Highest-resolution image is kept as "best" |
+| Duplicates | SHA-256; oldest copy stays as the original, the rest go to `Duplicates/` |
+| Similar photos | Perceptual hash (`imagehash`, with a built-in fallback), adjustable sensitivity |
 | Screenshot cleaner | Filename keywords, or PNG at a common screen resolution |
-| Document recognition | Resume/CV, Invoice, Certificate from filename, then a text peek (pypdf / python-docx / openpyxl) → subfolders like `PDFs/Resumes` |
-| Smart renaming | `IMG_20261208_1234.jpg → Image_2026-12-08_1234.jpg`, `Screenshot 2026-12-08 at 10.11.12.png → Screenshot_2026-12-08_10-11-12.png`, whitespace/odd-character cleanup, doc-type prefix |
-| Old files | Not used (newer of last-accessed / last-modified) in N days (default 180) → `Old_Files/<type>/` |
-| Project detection | ≥3 files sharing a leading name token (e.g. `website_*`) → suggestion; optionally moved to `Projects/<name>/` |
-| Undo | SQLite log with transaction ID + timestamp + old/new path for every move |
-
-Files land in `<your folder>/Organized_ClutterAI/<Category>/…`. The undo log lives in
-`Organized_ClutterAI/.clutterai_log.sqlite`.
+| Document recognition | Resume/CV, Invoice, Certificate from filename, then a text peek → `PDFs/Resumes` etc. |
+| Smart renaming | `IMG_20261208_1234.jpg → Image_2026-12-08_1234.jpg`, optional AI names |
+| Old files | Not used for N days (default 180) → `Old_Files/` |
+| Project detection | ≥3 files sharing a leading name → optional `Projects/<name>/` |
+| Storage analyzer | Space per category (chart + metrics) |
+| One-click undo | SQLite log with transaction ID, timestamp, old/new path |
 
 ## Safety
 
-- Dry run by default; explicit confirmation required to move anything.
-- Never deletes. Name collisions get `_1`, `_2`, …
-- Every source/destination must stay inside the folder you chose.
-- Skips hidden/system files, Office lock files, in-progress downloads (`.crdownload`, `.part`, …), symlinks, the output folder and unreadable items (reported, not fatal).
-- Sub-folders are **not** scanned by default (so project folders stay intact); enable *Include sub-folders* if you want that.
-- The app restores each file's last-accessed time after reading it, so scanning doesn't make old files look new.
+Dry run by default · never deletes · name collisions get `_1`, `_2` · every path must stay inside the chosen
+folder · hidden/system files, symlinks, in-progress downloads and unreadable items are skipped · last-accessed
+times are restored after reading, so scanning doesn't make old files look new.
 
-## Optional AI hook (off by default)
+## Build installers
 
-Without any key the app runs entirely on rule-based logic. To enable AI renaming / document
-recognition, set a key **before** launching, then tick *Use AI…* in the sidebar:
+Paths in the scripts are relative to the project root; they switch there automatically.
 
 ```bash
-export GROQ_API_KEY=...          # free tier; or GEMINI_API_KEY / OPENAI_API_KEY / ANTHROPIC_API_KEY
-export CLUTTERAI_PROVIDER=groq   # optional: groq | gemini | openai | anthropic
-export CLUTTERAI_MODEL=...       # optional model override
+packaging\build.bat        # Windows  → dist\ClutterAI\ClutterAI.exe  (then packaging\installer.iss in Inno Setup)
+bash packaging/build.sh    # macOS/Linux → dist/ClutterAI (and ClutterAI.app on macOS)
 ```
 
-Only the file **name** and a short text snippet (≤1500 chars) are sent. Any API error silently
-falls back to the rules. To plug in another model, edit `call_llm()` in `ai_helper.py`.
+On GitHub: **Actions → build → Run workflow** builds all three OSes and uploads `ClutterAI-<OS>.zip`.
+Pushing a tag such as `v1.0.0` also attaches the zips to a Release.
 
 ## Testing
 
 ```bash
-python test_organizer.py                       # end-to-end: scan → dry run → organize → undo
-python test_organizer.py --make-demo ~/demo    # create a messy sample folder, then point the UI at it
+python -m unittest discover -s tests -v          # from the project root
+python tests/test_organizer.py --make-demo ~/demo   # create a messy sample folder
 ```
 
-## Files
+## Deploy online (Streamlit Community Cloud)
 
-```
-app.py              Streamlit UI
-organizer.py        scanning, hashing, categorization, duplicates, planning, moving, undo
-ai_helper.py        optional AI hooks + rule-based fallbacks
-test_organizer.py   unit/end-to-end tests + demo-folder generator
-requirements.txt
-README.md
-```
+Main file path: `src/app.py`. Requirements: `requirements.txt`. To enable AI online, add a secret such as
+`GROQ_API_KEY = "gsk_..."` in the app's **Settings → Secrets** (Streamlit exposes secrets as environment variables).
 
 ## Notes
 
-- Streamlit has no native folder picker, so the folder is entered as a path.
+- Streamlit has no native folder picker; desktop mode uses a path box plus a Browse button.
 - HEIC images are categorized as Images but can't be perceptually hashed without extra plugins.
-- On systems that don't track access time (noatime mounts), "last used" falls back to modified time.
+- Unsigned apps trigger Windows SmartScreen / macOS Gatekeeper warnings; that is expected without a code-signing certificate.
