@@ -18,6 +18,9 @@ import ai_helper
 import folder_picker
 import organizer as org
 
+# Set CLUTTERAI_ONLINE=1 on a public deployment: hides "Local folder" mode (it would expose the server's own files).
+ONLINE = os.getenv("CLUTTERAI_ONLINE", "").strip().lower() in ("1", "true", "yes")
+
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
 st.set_page_config(page_title="ClutterAI", page_icon="🧹", layout="wide")
@@ -31,7 +34,8 @@ if not default_dir.exists():
 
 with st.sidebar:
     st.header("1. Choose files")
-    mode = st.radio("Mode", ["Upload files (works online)", "Local folder (desktop)"],
+    mode = st.radio("Mode", ["Upload files (works online)"] if ONLINE
+                    else ["Upload files (works online)", "Local folder (desktop)"],
                     help="Online/cloud demo: upload files and download the organized ZIP. "
                          "Desktop: organize a real folder on this computer.")
     if mode.startswith("Upload"):
