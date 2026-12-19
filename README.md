@@ -22,6 +22,8 @@ ClutterAI/
 ├── tests/                test_organizer.py
 ├── .github/workflows/    build.yml (Windows + macOS + Linux builds)
 ├── .env.example          copy to .env for optional AI (see below)
+├── .streamlit/config.toml  optional theme colors
+├── PROJECT_CONTEXT.md    idea, rules and roadmap (give this to AI coding tools first)
 ├── requirements.txt
 ├── LICENSE
 └── README.md
@@ -72,6 +74,7 @@ Default models: `llama-3.1-8b-instant` (Groq), `gemini-3.5-flash-lite` (Gemini),
 | Similar photos | Perceptual hash (`imagehash`, with a built-in fallback), adjustable sensitivity |
 | Screenshot cleaner | Filename keywords, or PNG at a common screen resolution |
 | Document recognition | Resume/CV, Invoice, Certificate from filename, then a text peek → `PDFs/Resumes` etc. |
+| **Content-based topics** | Reads the first page of PDFs/documents and files them by topic (`Documents/Finance`, `Education`, …). Keyword rules always work; with AI on, an LLM proposes the topic. One shared cap limits AI requests per scan |
 | Smart renaming | `IMG_20261208_1234.jpg → Image_2026-12-08_1234.jpg`, optional AI names |
 | Old files | Not used for N days (default 180) → `Old_Files/` |
 | Project detection | ≥3 files sharing a leading name → optional `Projects/<name>/` |
@@ -105,8 +108,12 @@ python tests/test_organizer.py --make-demo ~/demo   # create a messy sample fold
 
 ## Deploy online (Streamlit Community Cloud)
 
-Main file path: `src/app.py`. Requirements: `requirements.txt`. To enable AI online, add a secret such as
-`GROQ_API_KEY = "gsk_..."` in the app's **Settings → Secrets** (Streamlit exposes secrets as environment variables).
+Main file path: `src/app.py`. Requirements: `requirements.txt`. In the app's **Settings → Secrets** add:
+
+```toml
+CLUTTERAI_ONLINE = "1"          # hides desktop "Local folder" mode on a public site
+GROQ_API_KEY = "gsk_..."        # optional, enables AI (Streamlit exposes secrets as environment variables)
+```
 
 ## Notes
 
