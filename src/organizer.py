@@ -93,6 +93,8 @@ class Options:
     smart_rename: bool = True
     use_ai: bool = False            # only has effect if an API key is configured
     recursive: bool = False         # scan sub-folders too
+    topic_sort: bool = False        # group PDFs/Documents into topic folders by CONTENT (rules, or AI when enabled)
+    ai_max_calls: int = 40          # cap on AI requests per scan (protects free-tier quotas)
     now: Optional[float] = None     # injectable clock for tests
 
 
@@ -112,6 +114,7 @@ class FileRecord:
     base_category: str = "Others"
     category: str = "Others"
     doc_type: Optional[str] = None
+    topic: Optional[str] = None
     project: Optional[str] = None
     is_old: bool = False
     dup_status: str = "Unique"
@@ -444,6 +447,8 @@ def destination_folder(rec: FileRecord, opts: Options) -> str:
         return f"Projects/{ai_helper.safe_stem(rec.project)}"
     if rec.doc_type in DOC_FOLDERS:
         return f"{base}/{DOC_FOLDERS[rec.doc_type]}"
+    if rec.topic:
+        return f"{base}/{rec.topic}"
     return base
 
 
@@ -451,6 +456,7 @@ def analyze_records(records: List[FileRecord], opts: Options, progress: Progress
     """Fill in hashes, categories, duplicate/similar/old/project/doc-type info, names and folders."""
     now = opts.now or datetime.now().timestamp()
     total = len(records)
+    ai_helper.set_call_budget(opts.ai_max_calls if opts.use_ai else None)   # one cap for ALL AI calls this scan
 
     # Per-file facts
     for i, rec in enumerate(records, 1):
@@ -488,6 +494,18 @@ def analyze_records(records: List[FileRecord], opts: Options, progress: Progress
                 doc = ai_helper.recognize_document(rec.name, snippets[rec.path], use_ai=opts.use_ai)
             rec.doc_type = doc
 
+    # Content-based topics: read the document text and group by what it is ABOUT (rules, or AI when enabled)
+    if opts.topic_sort:
+        for rec in records:
+            if rec.base_category in ("PDFs", "Documents") and not rec.doc_type \
+                    and rec.category not in ("Duplicates", "Similar_Images"):
+                if rec.path not in snippets:
+                    snippets[rec.path] = peek_text(rec.path)
+                    _restore_times(rec)
+                rec.topic = ai_helper.suggest_topic(rec.name, snippets[rec.path], use_ai=opts.use_ai)
+            if progress:
+                progress(0, 0, f"Reading {rec.name}")
+
     detect_projects(records)
 
     for rec in records:
@@ -498,6 +516,7 @@ def analyze_records(records: List[FileRecord], opts: Options, progress: Progress
         else:
             rec.suggested_name = rec.name
         rec.dest_folder = destination_folder(rec, opts)
+    ai_helper.set_call_budget(None)
     return records
 
 

@@ -18,6 +18,8 @@ def make_demo_folder(root: Path) -> None:
     (root / "invoice_march (1).pdf").write_bytes(b"%PDF-1.4 invoice A")      # exact duplicate
     (root / "my_cv_final.pdf").write_bytes(b"%PDF-1.4 resume")
     (root / "notes.txt").write_text("hello")
+    (root / "bank_statement_march.txt").write_text("Account statement: payment received, tax and bank charges")
+    (root / "semester_notes.txt").write_text("Lecture notes for the university course: syllabus and exam topics")
     (root / "setup.exe").write_bytes(b"MZ" * 50)
     (root / "backup.zip").write_bytes(b"PK" * 50)
     (root / "clip.mp4").write_bytes(b"\x00" * 200)

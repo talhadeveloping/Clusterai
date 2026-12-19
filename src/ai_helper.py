@@ -148,11 +148,23 @@ def _post_json(url: str, payload: dict, headers: dict, timeout: int = 15) -> dic
         return json.loads(resp.read().decode("utf-8"))
 
 
+_budget = {"left": None}   # None = unlimited
+
+
+def set_call_budget(n: Optional[int]) -> None:
+    """Cap how many AI requests may be made until the budget is reset (protects free-tier quotas)."""
+    _budget["left"] = n
+
+
 def call_llm(prompt: str) -> Optional[str]:
     """Send a short prompt to the configured provider. Returns text or None on ANY failure."""
     provider = active_provider()
     if not provider:
         return None
+    if _budget["left"] is not None:
+        if _budget["left"] <= 0:
+            return None          # budget used up -> callers fall back to rules
+        _budget["left"] -= 1
     key = _keys()[provider]
     model = os.getenv("CLUTTERAI_MODEL") or DEFAULT_MODELS[provider]
     try:
@@ -256,6 +268,58 @@ def recognize_document(filename: str, text: str = "", use_ai: bool = False) -> O
         if word in DOC_TYPES:
             return word
     return None
+
+
+# ----------------------------------------------------------------------------
+# Content-based topics ("what is this document ABOUT?")
+# ----------------------------------------------------------------------------
+
+TOPICS = ("Finance", "Education", "Legal", "Work", "Health", "Travel", "Technology", "Personal")
+
+_TOPIC_PATTERNS = {   # order = tie-break priority
+    "Finance": r"\b(invoice|receipt|bank|statement|salary|tax|payment|budget|bill|loan|insurance|account)\b",
+    "Education": r"\b(assignment|lecture|semester|university|course|syllabus|exam|quiz|thesis|homework|notes|study|student)\b",
+    "Legal": r"\b(agreement|contract|policy|terms|nda|license|affidavit|clause|liability)\b",
+    "Work": r"\b(meeting|proposal|report|project|client|minutes|agenda|presentation|deadline)\b",
+    "Health": r"\b(medical|prescription|patient|hospital|doctor|clinic|vaccination|diagnosis)\b",
+    "Travel": r"\b(ticket|boarding|itinerary|hotel|visa|flight|booking|passport)\b",
+    "Technology": r"\b(python|code|software|api|database|algorithm|machine learning|github|server)\b",
+}
+
+
+def rule_based_topic(filename: str, text: str = "") -> Optional[str]:
+    """Keyword scoring over the file name + text snippet. Returns the best topic or None."""
+    haystack = (re.sub(r"[_\-.]+", " ", os.path.splitext(filename)[0]) + " " + text[:1500]).lower()
+    best, best_score = None, 0
+    for topic, pattern in _TOPIC_PATTERNS.items():
+        score = len(re.findall(pattern, haystack))
+        if score > best_score:
+            best, best_score = topic, score
+    return best
+
+
+def _clean_topic(answer: str) -> Optional[str]:
+    """Accept only a short, folder-safe word or two from the model (guards against odd/injected output)."""
+    first = answer.splitlines()[0].strip().strip("`'\".:*# ")
+    first = re.sub(r"\s+", "_", first)
+    if not re.fullmatch(r"[A-Za-z][A-Za-z_]{2,23}", first) or first.upper().startswith("NONE"):
+        return None
+    return "_".join(w.capitalize() for w in first.split("_") if w)
+
+
+def suggest_topic(filename: str, text: str = "", use_ai: bool = False) -> Optional[str]:
+    """
+    Content-based organizing. Rules first (always available); if AI is enabled the LLM reads the filename +
+    short snippet and may propose a better 1-2 word topic. AI HOOK: swap in any model via call_llm().
+    """
+    rule = rule_based_topic(filename, text)
+    if not (use_ai and ai_available()):
+        return rule
+    answer = call_llm(
+        "You organize documents into folders. Pick ONE short folder topic for this document: "
+        + ", ".join(TOPICS) + ". If none fits, invent a better 1-2 word topic. Reply with the topic only.\n"
+        f"Filename: {filename}\nText snippet: {text[:1500]}")
+    return (_clean_topic(answer) if answer else None) or rule
 
 
 # ----------------------------------------------------------------------------

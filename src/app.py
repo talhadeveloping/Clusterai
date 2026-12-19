@@ -24,7 +24,17 @@ ONLINE = os.getenv("CLUTTERAI_ONLINE", "").strip().lower() in ("1", "true", "yes
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
 st.set_page_config(page_title="ClutterAI", page_icon="🧹", layout="wide")
-st.title("🧹 ClutterAI — Your Personal Digital Organizer")
+st.markdown("""<style>
+.block-container{padding-top:1.6rem;max-width:1250px}
+.hero{padding:26px 32px;border-radius:20px;background:linear-gradient(135deg,#14b8a6 0%,#4f46e5 100%);color:#fff;margin-bottom:14px}
+.hero h1{margin:0;font-size:2rem;color:#fff;padding:0}
+.hero p{margin:.4rem 0 0;font-size:1.05rem;color:#f1f5f9}
+div[data-testid="stMetric"]{background:rgba(99,102,241,.08);border:1px solid rgba(99,102,241,.25);border-radius:14px;padding:14px 16px}
+.stButton>button,.stDownloadButton>button{border-radius:12px;font-weight:600}
+button[data-baseweb="tab"]{font-weight:600}
+</style>
+<div class="hero"><h1>🧹 ClutterAI — Your Personal Digital Organizer</h1>
+<p>Scan · Understand (rules + AI) · Organize · Undo anytime</p></div>""", unsafe_allow_html=True)
 st.caption("Local-first and privacy-safe. Nothing is deleted, nothing moves until you say so, and every run can be undone.")
 
 # ---------------------------------------------------------------- sidebar
@@ -83,6 +93,9 @@ with st.sidebar:
     old_days = st.number_input("Old file = not used for (days)", 30, 3650, 180, step=30)
     group_projects = st.checkbox("Move project-like groups to Projects/", value=False)
     smart_rename = st.checkbox("Suggest smart file names", value=True)
+    topic_sort = st.checkbox("Group documents by topic (reads content)", value=True,
+                             help="Reads the first page of PDFs/documents and files them under Finance, Education, Work… "
+                                  "Uses AI when enabled below, keyword rules otherwise.")
     ai_ok = ai_helper.ai_available()
     use_ai = st.checkbox("Use AI for renaming / document recognition", value=False, disabled=not ai_ok,
                          help="Sends only the file name + a short text snippet to your configured provider.")
@@ -102,17 +115,10 @@ tab_preview, tab_storage, tab_undo = st.tabs(["🔍 Scan & Preview", "📊 Stora
 
 # ---------------------------------------------------------------- scan
 with tab_preview:
-    if mode.startswith("Upload"):
-        out_dir = Path(folder) / org.OUTPUT_DIR_NAME
-        if out_dir.is_dir() and any(p.is_file() for p in out_dir.rglob("*") if p.name != org.LOG_DB_NAME):
-            st.success("Organized files are ready.")
-            st.download_button("⬇️ Download organized files (ZIP)", data=org.zip_folder_bytes(out_dir),
-                               file_name="ClutterAI_Organized.zip", mime="application/zip")
-            st.caption("Not happy? Use the **History & Undo** tab to restore everything, then download again.")
     if st.button("🔍 Scan folder", type="primary", disabled=not folder_ok):
         opts = org.Options(similar_threshold=similar_threshold, old_days=int(old_days),
                            group_projects=group_projects, smart_rename=smart_rename,
-                           use_ai=use_ai, recursive=recursive)
+                           use_ai=use_ai, recursive=recursive, topic_sort=topic_sort)
         bar = st.progress(0.0, text="Scanning...")
 
         def on_progress(done: int, total: int, msg: str) -> None:
@@ -161,6 +167,7 @@ with tab_preview:
                 "Category": r.category,
                 "Duplicate status": r.dup_status,
                 "Doc type": r.doc_type or "",
+                "Topic": r.topic or "",
                 "Project": r.project or "",
                 "Size": org.human_size(r.size),
                 "Proposed path": f"{rel_out}/{r.dest_folder}/{r.suggested_name}",
@@ -197,7 +204,7 @@ with tab_preview:
                                  use_container_width=True)
                 else:
                     st.success(f"Moved {len(res.moved)} file(s). Transaction `{res.txn_id}` saved — "
-                               "use the **History & Undo** tab to revert.")
+                               "use the **History & Undo** tab to revert. ⬇️ Your download is just below.")
                     if res.failed:
                         st.warning(f"{len(res.failed)} file(s) could not be moved (locked or in use).")
                         st.dataframe(pd.DataFrame(res.failed, columns=["File", "Reason"]), hide_index=True)
@@ -247,3 +254,15 @@ with tab_undo:
                 res = org.undo_transaction(str(root_path), picked)
                 st.success(f"Restored {res.restored} file(s) from `{res.txn_id}`.")
                 st.session_state.pop("result", None)
+
+# ---------------------------------------------------------------- download (online mode)
+# Rendered LAST so it reflects an Organize / Undo that happened earlier in this same script run.
+with tab_preview:
+    if mode.startswith("Upload"):
+        out_dir = Path(folder) / org.OUTPUT_DIR_NAME
+        if out_dir.is_dir() and any(p.is_file() for p in out_dir.rglob("*") if p.name != org.LOG_DB_NAME):
+            st.divider()
+            st.success("Organized files are ready to download.")
+            st.download_button("⬇️ Download organized files (ZIP)", data=org.zip_folder_bytes(out_dir),
+                               file_name="ClutterAI_Organized.zip", mime="application/zip", key="dl_zip")
+            st.caption("Not happy? Use the **History & Undo** tab to restore everything, then download again.")

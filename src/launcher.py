@@ -37,7 +37,8 @@ def run_server(port: int) -> None:
     sys.argv = ["streamlit", "run", resource("app.py"),
                 "--global.developmentMode=false", "--server.headless=true",
                 f"--server.port={port}", "--server.address=127.0.0.1",
-                "--browser.gatherUsageStats=false", "--server.fileWatcherType=none"]
+                "--browser.gatherUsageStats=false", "--server.fileWatcherType=none",
+                "--theme.primaryColor=#6366f1"]
     sys.exit(stcli.main())
 
 
